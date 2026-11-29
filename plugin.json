@@ -1,0 +1,18 @@
+{
+  "name": "repo-token-optimizer",
+  "displayName": "Repo Token Optimizer",
+  "version": "1.0.0",
+  "description": "Audit repository token bloat, add scoped .ignore exclusions, generate compact .cache/ codebase and API indexes with duplicate helper detection, and keep AGENTS.md within strict context budgets.",
+  "author": {
+    "name": "sudravirodhin",
+    "url": "https://github.com/sudravirodhin"
+  },
+  "homepage": "https://github.com/sudravirodhin/repo-token-optimizer",
+  "repository": "https://github.com/sudravirodhin/repo-token-optimizer",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "Audit this repository for agent token bloat and duplicate helpers",
+    "Add scoped .ignore rules and generate a compact .cache/codebase_index.md",
+    "Distill AGENTS.md within a 6 KB context budget"
+  ]
+}
