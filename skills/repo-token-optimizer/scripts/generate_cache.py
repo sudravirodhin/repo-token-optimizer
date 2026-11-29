@@ -11,7 +11,7 @@ import re
 import sys
 
 SOURCE_EXTS = {
-    ".py", ".ts", ".tsx", ".js", ".jsx", ".lua", ".rs", ".go",
+    ".py", ".ts", ".tsx", ".js", ".jsx", ".php", ".lua", ".rs", ".go",
     ".cs", ".ps1", ".c", ".cpp", ".cc", ".h", ".hpp",
 }
 
@@ -38,6 +38,10 @@ JS_SYM_RE = re.compile(
 )
 RS_SYM_RE = re.compile(r"^\s*(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?(?:fn|struct|enum|trait)\s+([A-Za-z_]\w*)\b")
 GO_SYM_RE = re.compile(r"^\s*func\s+(?:\([^)]*\)\s+)?([A-Za-z_]\w*)\s*\(|^\s*type\s+([A-Za-z_]\w*)\s+(?:struct|interface)\b")
+PHP_SYM_RE = re.compile(
+    r"^\s*(?:(?:abstract|final|readonly)\s+)*(?:class|interface|trait|enum)\s+([A-Za-z_]\w*)\b"
+    r"|^\s*(?:(?:public|protected|private|static|abstract|final)\s+)*function\s+&?([A-Za-z_]\w*)\s*\("
+)
 PS_SYM_RE = re.compile(r"^\s*function\s+([A-Za-z_][\w-]*)\b")
 C_SYM_RE = re.compile(r"^(?:[\w:*&<>]+\s+)+([A-Za-z_]\w*)\s*\([^;]*$")
 
@@ -113,6 +117,12 @@ def extract_module_info(path: str, ext: str) -> tuple[int, list[tuple[str, int]]
             m = GO_SYM_RE.match(raw)
             if m:
                 name = m.group(1) or m.group(2)
+        elif ext == ".php":
+            m = PHP_SYM_RE.match(raw)
+            if m:
+                cand = m.group(1) or m.group(2)
+                if cand and not cand.startswith("__"):
+                    name = cand
         elif ext == ".ps1":
             m = PS_SYM_RE.match(raw)
             if m:

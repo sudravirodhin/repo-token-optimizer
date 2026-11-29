@@ -52,6 +52,10 @@ class TestRepoTokenOptimizer(unittest.TestCase):
             "function Invoke-CleanTask {\n  Write-Output 'ok'\n}\n",
         )
         _write_text(
+            os.path.join(root, "src", "legacy_service.php"),
+            "<?php\nclass LegacyService {\n  public function __construct() {}\n  public static function normalize_entry($item) {\n    return strtolower($item);\n  }\n}\n",
+        )
+        _write_text(
             os.path.join(root, "src", "ignored_mod", "skip_me.py"),
             "def normalize_entry(x: str) -> str:\n    return x\n",
         )
@@ -100,7 +104,10 @@ class TestRepoTokenOptimizer(unittest.TestCase):
             self.assertIn("src/utils/formatting.py", md)
             self.assertIn("format_banner", md)
             self.assertIn("## 2. Duplicate Symbol Radar", md)
-            self.assertIn("`normalize_entry` (2x):", md)
+            self.assertIn("`normalize_entry` (3x):", md)
+            self.assertIn("src/legacy_service.php", md)
+            self.assertIn("LegacyService", md)
+            self.assertNotIn("__construct", md)
             self.assertIn("src/helper.lua", md)
             self.assertIn("src/runner.ps1", md)
             self.assertNotIn("skip_me.py", md)

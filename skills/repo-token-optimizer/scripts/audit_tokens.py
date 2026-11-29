@@ -29,7 +29,7 @@ NOISY_FILENAMES = {
 }
 
 SOURCE_EXTS = {
-    ".py", ".ts", ".tsx", ".js", ".jsx", ".lua", ".rs", ".go",
+    ".py", ".ts", ".tsx", ".js", ".jsx", ".php", ".lua", ".rs", ".go",
     ".cs", ".ps1", ".c", ".cpp", ".cc", ".h", ".hpp",
 }
 
@@ -42,9 +42,10 @@ TRIVIAL_SYMBOLS = {
 
 FUNC_PATTERNS = {
     ".py": re.compile(r"^\s*(?:async\s+)?def\s+([A-Za-z_]\w+)\s*\("),
+    ".php": re.compile(r"^\s*(?:(?:public|protected|private|static|abstract|final)\s+)*function\s+&?([A-Za-z_]\w*)\s*\("),
     ".lua": re.compile(r"^\s*(?:local\s+)?function\s+(?:[A-Za-z_]\w*[.:])?([A-Za-z_]\w+)\s*\("),
     ".rs": re.compile(r"^\s*(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?fn\s+([A-Za-z_]\w+)\s*[<(]"),
-    ".go": re.compile(r"^\s*func\s+(?:\([^)]*\)\s+)?([A-Za-z_]\w+)\s*\("),
+    ".go": re.compile(r"^\s*func\s+(?:\([^)]*\)\s+)?([A-Za-z_]\w*)\s*\("),
     ".ps1": re.compile(r"^\s*function\s+([A-Za-z_][\w-]*)\b"),
 }
 
