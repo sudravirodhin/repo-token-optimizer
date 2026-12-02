@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import collections
+import heapq
 import os
 import re
 import sys
@@ -109,54 +110,95 @@ def main() -> int:
         return 1
 
     dir_bytes: dict[str, int] = collections.defaultdict(int)
-    file_entries: list[tuple[int, str]] = []
+    top_heap: list[tuple[int, str]] = []
     noisy_hits: list[str] = []
     vendor_dirs_seen: set[str] = set()
     dup_map: dict[str, list[tuple[str, int]]] = collections.defaultdict(list)
     total_bytes = 0
     total_files = 0
+    top_n = args.top
+    large_bytes = args.large_kb * 1024
 
-    for cur_dir, dirnames, filenames in os.walk(root):
-        dirnames[:] = sorted(d for d in dirnames if d != ".git")
-        rel_dir = os.path.relpath(cur_dir, root).replace("\\", "/")
-        top_part = rel_dir.split("/", 1)[0] if rel_dir != "." else "."
+    # Iterative DFS stack: (cur_dir, rel_dir, top_part, in_ignored_tree)
+    stack: list[tuple[str, str, str, bool]] = [(root, ".", ".", False)]
+    while stack:
+        cur_dir, rel_dir, top_part, in_ignored_tree = stack.pop()
+        subdirs: list[tuple[str, str, str, bool]] = []
+        try:
+            with os.scandir(cur_dir) as it:
+                for entry in it:
+                    name = entry.name
+                    try:
+                        is_sym = entry.is_symlink()
+                        is_dir = entry.is_dir(follow_symlinks=is_sym)
+                    except OSError:
+                        continue
 
-        # Record vendor/build dir hits if encountered at top/second level, then skip symbol scan inside them
-        parts = set(rel_dir.split("/")) if rel_dir != "." else set()
-        in_ignored_tree = bool(parts & DEFAULT_IGNORED_DIRS)
-        for d in list(dirnames):
-            if d == ".cache":
-                continue
-            if d in DEFAULT_IGNORED_DIRS or d.lower().endswith(("backup", "_backup", "bak")):
-                r = os.path.relpath(os.path.join(cur_dir, d), root).replace("\\", "/")
-                vendor_dirs_seen.add(r + "/")
+                    if is_dir:
+                        if name == ".git":
+                            continue
+                        if not in_ignored_tree and name != ".cache":
+                            if name in DEFAULT_IGNORED_DIRS or name.lower().endswith(("backup", "_backup", "bak")):
+                                r = name if rel_dir == "." else f"{rel_dir}/{name}"
+                                vendor_dirs_seen.add(r + "/")
+                        if is_sym:
+                            continue
+                        child_rel = name if rel_dir == "." else f"{rel_dir}/{name}"
+                        child_top = name if rel_dir == "." else top_part
+                        child_ignored = in_ignored_tree or (name in DEFAULT_IGNORED_DIRS)
+                        subdirs.append((entry.path, child_rel, child_top, child_ignored))
+                        continue
 
-        for fn in filenames:
-            fp = os.path.join(cur_dir, fn)
-            try:
-                sz = os.path.getsize(fp)
-            except OSError:
-                continue
-            rel = os.path.relpath(fp, root).replace("\\", "/")
-            total_files += 1
-            total_bytes += sz
-            dir_bytes[top_part] += sz
-            file_entries.append((sz, rel))
+                    try:
+                        if not entry.is_file(follow_symlinks=is_sym):
+                            continue
+                        sz = entry.stat(follow_symlinks=is_sym).st_size
+                    except OSError:
+                        continue
 
-            ext = os.path.splitext(fn)[1].lower()
-            low_fn = fn.lower()
-            if (
-                ext in NOISY_FILE_EXTS
-                or low_fn in NOISY_FILENAMES
-                or fn.endswith((".min.js", ".min.css"))
-                or sz >= args.large_kb * 1024
-            ):
-                if not in_ignored_tree:
-                    noisy_hits.append(f"{rel} ({sz // 1024} KB)")
+                    total_files += 1
+                    total_bytes += sz
+                    dir_bytes[top_part] += sz
 
-            if not in_ignored_tree and ext in SOURCE_EXTS and not fn.endswith((".min.js", ".min.css")):
-                for sym, ln in extract_symbols(fp, ext):
-                    dup_map[sym].append((rel, ln))
+                    rel: str | None = None
+                    if top_n > 0 and (len(top_heap) < top_n or sz >= top_heap[0][0]):
+                        rel = name if rel_dir == "." else f"{rel_dir}/{name}"
+                        item = (sz, rel)
+                        if len(top_heap) < top_n:
+                            heapq.heappush(top_heap, item)
+                        elif item > top_heap[0]:
+                            heapq.heapreplace(top_heap, item)
+
+                    if in_ignored_tree:
+                        continue
+
+                    ext = os.path.splitext(name)[1].lower()
+                    low_fn = name.lower()
+                    is_minified = low_fn.endswith((".min.js", ".min.css"))
+                    if (
+                        ext in NOISY_FILE_EXTS
+                        or low_fn in NOISY_FILENAMES
+                        or is_minified
+                        or sz >= large_bytes
+                    ):
+                        if rel is None:
+                            rel = name if rel_dir == "." else f"{rel_dir}/{name}"
+                        noisy_hits.append(f"{rel} ({sz // 1024} KB)")
+
+                    if ext in SOURCE_EXTS and not is_minified:
+                        syms = extract_symbols(entry.path, ext)
+                        if syms:
+                            if rel is None:
+                                rel = name if rel_dir == "." else f"{rel_dir}/{name}"
+                            for sym, ln in syms:
+                                dup_map[sym].append((rel, ln))
+        except OSError:
+            continue
+
+        if subdirs:
+            if not in_ignored_tree and len(subdirs) > 1:
+                subdirs.sort(key=lambda item: item[1], reverse=True)
+            stack.extend(subdirs)
 
     print(f"=== TOKEN AUDIT: {root} ===")
     print(f"Total files (excluding .git): {total_files} | Total size: {total_bytes:,} B (~{est_tokens(total_bytes):,} tok)")
@@ -179,12 +221,14 @@ def main() -> int:
                 print(f"  .cache/{fn:<17} {sz:>7,} B (~{est_tokens(sz):>5,} tok)")
         print(f"  .cache TOTAL             {csum:>7,} B (~{est_tokens(csum):>5,} tok)")
 
-    print(f"\n--- Top {args.top} Top-Level Entries by Size ---")
-    for d, b in sorted(dir_bytes.items(), key=lambda kv: kv[1], reverse=True)[: args.top]:
+    print(f"\n--- Top {top_n} Top-Level Entries by Size ---")
+    top_dirs = heapq.nlargest(top_n, dir_bytes.items(), key=lambda kv: kv[1]) if top_n > 0 else []
+    for d, b in top_dirs:
         print(f"  {b:>12,} B (~{est_tokens(b):>9,} tok) | {d}")
 
-    print(f"\n--- Top {args.top} Largest Files ---")
-    for sz, rel in sorted(file_entries, reverse=True)[: args.top]:
+    print(f"\n--- Top {top_n} Largest Files ---")
+    top_files = heapq.nlargest(top_n, top_heap) if top_n > 0 else []
+    for sz, rel in top_files:
         print(f"  {sz:>12,} B (~{est_tokens(sz):>9,} tok) | {rel}")
 
     print("\n--- Suggested .ignore Candidates ---")
