@@ -52,7 +52,10 @@ _RE_FLAGS = re.IGNORECASE if _IS_WINDOWS else 0
 _GLOB_META = frozenset("*?[")
 
 
-@dataclass(frozen=True, slots=True)
+_DATACLASS_KW = {"frozen": True, "slots": True} if sys.version_info >= (3, 10) else {"frozen": True}
+
+
+@dataclass(**_DATACLASS_KW)
 class IgnoreRules:
     """Pre-compiled .ignore / --exclude rules for O(1) literal checks and regex matching."""
 
@@ -69,7 +72,7 @@ class IgnoreRules:
     active: bool
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(**_DATACLASS_KW)
 class IndexSummary:
     """Invariant aggregates across compaction passes."""
 

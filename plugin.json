@@ -1,7 +1,7 @@
 {
   "name": "repo-token-optimizer",
   "displayName": "Repo Token Optimizer",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "Audit repository token bloat, add scoped .ignore exclusions, generate compact .cache/ codebase and API indexes with duplicate helper detection, and keep AGENTS.md within strict context budgets.",
   "author": {
     "name": "sudravirodhin",

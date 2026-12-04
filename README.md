@@ -6,7 +6,7 @@ Antigravity skill/plugin and zero-dependency Python 3 toolkit to audit repositor
 
 - **Google Antigravity (`agy` CLI / IDE / Web UI):** **Primary target — designed, tested, and verified.** Built specifically around Antigravity's `.ignore` search behavior, `.cache/` progressive reading pattern, and `AGENTS.md` context caps.
 - **Other Coding Agents (Claude Code, OpenAI Codex, Cursor, Aider, etc.) — Untested (YMMV):** Uses the open `SKILL.md` format, ripgrep-standard `.ignore`, plain Markdown `.cache/` indexes, and stdlib Python 3 scripts, so it should work in other repositories and agent harnesses (your mileage may vary; e.g., swap or mirror `AGENTS.md` / `CLAUDE.md` where needed).
-- **Standalone CLI:** Runs independently in any repository with Python 3.10+ across **Linux, macOS, WSL, and Windows** (parses Python, TypeScript/JavaScript, PHP, Rust, Go, C/C++, C#, Lua, and PowerShell).
+- **Standalone CLI:** Runs independently in any repository with Python 3.9+ across **Linux, macOS, WSL, and Windows** (parses Python, TypeScript/JavaScript, PHP, Rust, Go, C/C++, C#, Lua, and PowerShell).
 
 ## Target Context Budgets
 
